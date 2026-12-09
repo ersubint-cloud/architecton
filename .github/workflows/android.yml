@@ -29,6 +29,9 @@ jobs:
       - name: Bubblewrap config
         run: |
           mkdir -p ~/.bubblewrap
+          ls $ANDROID_HOME
+          [ -e "$ANDROID_HOME/tools" ] || sudo ln -s "$ANDROID_HOME/cmdline-tools/latest" "$ANDROID_HOME/tools"
+          ls $ANDROID_HOME/build-tools
           echo "{\"jdkPath\":\"$JAVA_HOME_17_X64\",\"androidSdkPath\":\"$ANDROID_HOME\"}" > ~/.bubblewrap/config.json
           cat ~/.bubblewrap/config.json
       - name: Generate Android project
