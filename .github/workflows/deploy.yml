@@ -1,0 +1,36 @@
+# Publishes the Architecton app to GitHub Pages on every push to main.
+# The logo is stored as text (logo.b64); make_icons.py turns it into logo.png and the app icons.
+name: Deploy to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build site folder
+        run: |
+          mkdir -p _site
+          cp index.html app.js store.js util.js config.js manifest.webmanifest sw.js _site/
+          pip install --quiet pillow
+          python3 make_icons.py _site
+          touch _site/.nojekyll
+          ls -la _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
