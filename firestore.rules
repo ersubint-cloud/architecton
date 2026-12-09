@@ -1,0 +1,99 @@
+rules_version = '2';
+
+// Security rules for the Architecton app.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'password'; }
+    function me() { return request.auth.uid; }
+    function myRole() { return get(/databases/$(database)/documents/users/$(me())).data.role; }
+    function isOwner() { return signedIn() && exists(/databases/$(database)/documents/users/$(me())) && myRole() == 'owner'; }
+    function isEngineer() { return signedIn() && exists(/databases/$(database)/documents/users/$(me())) && myRole() == 'engineer'; }
+    function isStaff() { return isOwner() || isEngineer(); }
+    function project(pid) { return get(/databases/$(database)/documents/projects/$(pid)).data; }
+    function onSite(pid) { return isOwner() || (isEngineer() && me() in project(pid).engineerUids); }
+    function canView(pid) { return onSite(pid) || (signedIn() && me() in project(pid).clientUids); }
+    function str(v, n) { return v is string && v.size() <= n; }
+
+    // Users: everyone creates their own profile as 'pending'; only the owner changes roles.
+    match /users/{uid} {
+      allow get: if signedIn() && (uid == me() || isStaff());
+      allow list: if isOwner();
+      allow create: if signedIn() && uid == me() && request.resource.data.role == 'pending'
+        && request.resource.data.projects.size() == 0 && str(request.resource.data.name, 60);
+      allow update: if isOwner()
+        || (signedIn() && uid == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'pin'])
+            && str(request.resource.data.name, 60))
+        // claim owner with the PIN kept in secret/owner (set once in the console)
+        || (signedIn() && uid == me() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'pin'])
+            && request.resource.data.role == 'owner'
+            && request.resource.data.pin == get(/databases/$(database)/documents/secret/owner).data.pin);
+      allow delete: if isOwner();
+    }
+
+    // Owner PIN: never readable from the app.
+    match /secret/{id} {
+      allow read, write: if false;
+    }
+
+    // Projects: owner manages; engineers and clients read the projects they are linked to.
+    match /projects/{pid} {
+      allow read: if isOwner() || (signedIn() && (me() in resource.data.engineerUids || me() in resource.data.clientUids));
+      allow create, delete: if isOwner();
+      allow update: if isOwner()
+        || (isEngineer() && me() in resource.data.engineerUids
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress', 'updatedAt']));
+
+      match /reports/{rid} {
+        allow read: if canView(pid);
+        allow create: if onSite(pid) && request.resource.data.by == me() && str(request.resource.data.workDone, 1500);
+        allow update, delete: if isOwner() || (onSite(pid) && resource.data.by == me());
+      }
+      match /photos/{phid} {
+        allow read: if canView(pid);
+        allow create: if onSite(pid) && request.resource.data.by == me() && request.resource.data.public == false;
+        allow update: if isOwner();
+        allow delete: if isOwner() || (onSite(pid) && resource.data.by == me());
+      }
+      match /attendance/{date} {
+        allow read: if onSite(pid);
+        allow write: if onSite(pid);
+      }
+    }
+
+    // Full-size photos, stored apart so galleries load quickly.
+    match /photoData/{phid} {
+      allow read: if signedIn() && canView(resource.data.projectId);
+      allow create: if signedIn() && onSite(request.resource.data.projectId);
+      allow delete: if isStaff();
+    }
+
+    // Labour team: staff read; owner manages.
+    match /workers/{wid} {
+      allow read: if isStaff();
+      allow write: if isOwner();
+    }
+    // Needed for the owner's dashboard and monthly labour summary.
+    match /{path=**}/attendance/{date} {
+      allow read: if isOwner();
+    }
+
+    // Public pages: anyone (even without signing in) can read.
+    match /showcase/{pid} {
+      allow read: if true;
+      allow write: if isOwner() || (isEngineer() && me() in project(pid).engineerUids);
+    }
+    match /designs/{did} {
+      allow read: if true;
+      allow write: if isOwner();
+    }
+
+    // Quotation requests: anyone can send one; only the owner reads them.
+    match /quotes/{qid} {
+      allow create: if str(request.resource.data.name, 60) && str(request.resource.data.phone, 20)
+        && str(request.resource.data.message, 1000) && request.resource.data.status == 'New'
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'email', 'service', 'location', 'plot', 'builtUp', 'floors', 'budget', 'hasPlan', 'deadline', 'kind', 'message', 'status', 'createdAt']);
+      allow read, update, delete: if isOwner();
+    }
+  }
+}
