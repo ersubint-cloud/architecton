@@ -1,0 +1,42 @@
+{
+  "packageId": "in.architecton.app",
+  "host": "ersubint-cloud.github.io",
+  "name": "Architecton",
+  "launcherName": "Architecton",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#2b2d32",
+  "themeColorDark": "#2b2d32",
+  "navigationColor": "#2b2d32",
+  "navigationColorDark": "#2b2d32",
+  "navigationDividerColor": "#2b2d32",
+  "navigationDividerColorDark": "#2b2d32",
+  "backgroundColor": "#ffffff",
+  "enableNotifications": false,
+  "startUrl": "/architecton/",
+  "fullScopeUrl": "https://ersubint-cloud.github.io/architecton/",
+  "iconUrl": "https://ersubint-cloud.github.io/architecton/icon-512.png",
+  "maskableIconUrl": "https://ersubint-cloud.github.io/architecton/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "./android.keystore",
+    "alias": "architecton"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://ersubint-cloud.github.io/architecton/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "minSdkVersion": 21,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": []
+}
